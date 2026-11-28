@@ -25,6 +25,11 @@ import {
   MapPin,
   Award,
   Sparkle,
+  LogIn,
+  LogOut,
+  Lock,
+  Mail,
+  CreditCard,
 } from 'lucide-react';
 
 type TabKey =
@@ -100,6 +105,18 @@ interface UserProfile {
   email: string;
   walletBalance: number;
   freeChatUsed: boolean;
+  birthDate: string;
+  birthTime: string;
+  birthPlace: string;
+  isAuthenticated?: boolean;
+  provider?: 'Email' | 'Google' | 'Demo';
+}
+
+interface RegisteredAccount {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
   birthDate: string;
   birthTime: string;
   birthPlace: string;
@@ -415,6 +432,256 @@ function NorthIndianKundliChart({ kundli }: { kundli: KundliRecord }) {
           );
         })}
       </svg>
+      {authModalMode && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-amber-200/80 max-w-md w-full overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-amber-50 border-b border-amber-100 flex items-center justify-between">
+              <OccultusLogo compact />
+              <button
+                type="button"
+                onClick={() => setAuthModalMode(null)}
+                className="p-1.5 rounded-xl hover:bg-amber-100/70 text-slate-600 cursor-pointer"
+                aria-label="Close authentication modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError(null);
+                    setAuthTab('login');
+                  }}
+                  className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                    authTab === 'login'
+                      ? 'bg-[#FACC15] text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Log In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError(null);
+                    setAuthTab('signup');
+                  }}
+                  className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                    authTab === 'signup'
+                      ? 'bg-[#FACC15] text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sign Up
+                </button>
+              </div>
+
+              {authError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  {authError}
+                </div>
+              )}
+
+              {authTab === 'login' ? (
+                <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        required
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        required
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        placeholder="Enter your password"
+                        className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-sm transition cursor-pointer"
+                  >
+                    Sign In to Occultus
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleSignupSubmit} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={authName}
+                      onChange={(e) => setAuthName(e.target.value)}
+                      placeholder="Your full name"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="At least 6 characters"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Birth Date
+                      </label>
+                      <input
+                        type="date"
+                        value={authBirthDate}
+                        onChange={(e) => setAuthBirthDate(e.target.value)}
+                        className="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Birth Time
+                      </label>
+                      <input
+                        type="time"
+                        value={authBirthTime}
+                        onChange={(e) => setAuthBirthTime(e.target.value)}
+                        className="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Birth Place
+                    </label>
+                    <input
+                      type="text"
+                      value={authBirthPlace}
+                      onChange={(e) => setAuthBirthPlace(e.target.value)}
+                      placeholder="City, Country"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] font-bold text-sm transition cursor-pointer"
+                  >
+                    Create Seeker Account
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const AUTH_USERS_KEY = 'occultus_auth_users_v1';
+
+function RazorpayPaymentButton({
+  amount,
+  label = 'Pay with Razorpay',
+  onConfirmCredit,
+}: {
+  amount?: number;
+  label?: string;
+  onConfirmCredit?: (amt: number) => void;
+}) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.innerHTML = '';
+
+    const form = document.createElement('form');
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/payment-button.js';
+    script.setAttribute('data-payment_button_id', 'pl_U1x7BeQ4FJ8ori');
+    script.async = true;
+
+    form.appendChild(script);
+    el.appendChild(form);
+
+    return () => {
+      if (containerRef.current) {
+        containerRef.current.innerHTML = '';
+      }
+    };
+  }, [amount]);
+
+  const numericAmount = typeof amount === 'number' && amount > 0 ? amount : 500;
+
+  return (
+    <div className="bg-amber-50/75 border border-amber-200/90 rounded-2xl p-3.5 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-950 inline-flex items-center gap-1.5">
+          <CreditCard className="w-3.5 h-3.5 text-amber-700" />
+          {label} • ₹{numericAmount}
+        </span>
+        <span className="text-[10px] font-semibold text-slate-500">Razorpay Checkout</span>
+      </div>
+      <div ref={containerRef} className="min-h-[38px] flex items-center" />
+      {onConfirmCredit && (
+        <button
+          type="button"
+          onClick={() => onConfirmCredit(numericAmount)}
+          className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] text-xs font-bold transition cursor-pointer"
+        >
+          Credit ₹{numericAmount} to Wallet After Payment
+        </button>
+      )}
     </div>
   );
 }
@@ -642,6 +909,38 @@ export default function AstroTalkApp() {
 
   const [walletTopupInput, setWalletTopupInput] = useState(500);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null);
+  const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBirthDate, setAuthBirthDate] = useState('1996-08-14');
+  const [authBirthTime, setAuthBirthTime] = useState('06:45');
+  const [authBirthPlace, setAuthBirthPlace] = useState('New Delhi, India');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredAccount[]>(() => {
+    try {
+      const raw = localStorage.getItem(AUTH_USERS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [
+      {
+        id: 'usr-demo',
+        name: 'Aarav Mehta',
+        email: 'aarav.mehta@example.com',
+        password: 'Password123',
+        birthDate: '1996-08-14',
+        birthTime: '06:45',
+        birthPlace: 'New Delhi, India',
+      },
+    ];
+  });
 
   useEffect(() => {
     try {
@@ -992,6 +1291,118 @@ export default function AstroTalkApp() {
     notify(`${category === 'Pooja' ? 'Booked' : 'Ordered'}: ${name}`);
   };
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(registeredUsers));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [registeredUsers]);
+
+  const openAuthModal = (mode: 'login' | 'signup') => {
+    setAuthError(null);
+    setAuthTab(mode);
+    setAuthModalMode(mode);
+    if (mode === 'login') {
+      setAuthEmail(profile.email || 'aarav.mehta@example.com');
+      setAuthPassword('');
+    } else {
+      setAuthName('');
+      setAuthEmail('');
+      setAuthPassword('');
+    }
+  };
+
+  const handleLoginSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanEmail || !authPassword.trim()) {
+      setAuthError('Please enter both your email address and password.');
+      return;
+    }
+
+    const matched = registeredUsers.find(
+      (u) => u.email.toLowerCase() === cleanEmail && u.password === authPassword
+    );
+    const existingByEmail = registeredUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+
+    if (existingByEmail && !matched) {
+      setAuthError('Incorrect password for this account.');
+      return;
+    }
+
+    const displayName =
+      matched?.name ||
+      cleanEmail
+        .split('@')[0]
+        .replace(/[._-]+/g, ' ')
+        .replace(/\w/g, (c) => c.toUpperCase());
+
+    setProfile((prev) => ({
+      ...prev,
+      name: displayName || prev.name,
+      email: cleanEmail,
+      birthDate: matched?.birthDate || prev.birthDate,
+      birthTime: matched?.birthTime || prev.birthTime,
+      birthPlace: matched?.birthPlace || prev.birthPlace,
+      isAuthenticated: true,
+      provider: 'Email',
+    }));
+
+    setAuthModalMode(null);
+    setAuthError(null);
+    notify(`Signed in as ${displayName}`);
+  };
+
+  const handleSignupSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = authName.trim();
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanName || !cleanEmail || authPassword.length < 6) {
+      setAuthError('Enter your full name, a valid email, and a password (at least 6 characters).');
+      return;
+    }
+
+    const newUser: RegisteredAccount = {
+      id: `usr-${Date.now()}`,
+      name: cleanName,
+      email: cleanEmail,
+      password: authPassword,
+      birthDate: authBirthDate,
+      birthTime: authBirthTime,
+      birthPlace: authBirthPlace.trim() || 'New Delhi, India',
+    };
+
+    setRegisteredUsers((prev) => [
+      newUser,
+      ...prev.filter((u) => u.email.toLowerCase() !== cleanEmail),
+    ]);
+
+    setProfile((prev) => ({
+      ...prev,
+      name: cleanName,
+      email: cleanEmail,
+      birthDate: newUser.birthDate,
+      birthTime: newUser.birthTime,
+      birthPlace: newUser.birthPlace,
+      walletBalance: prev.walletBalance < 100 ? 100 : prev.walletBalance,
+      isAuthenticated: true,
+      provider: 'Email',
+    }));
+
+    setAuthModalMode(null);
+    setAuthError(null);
+    notify(`Welcome to Occultus, ${cleanName}!`);
+  };
+
+  const handleLogout = () => {
+    setProfile((prev) => ({
+      ...prev,
+      isAuthenticated: false,
+    }));
+    notify('Signed out of your seeker account');
+  };
+
   const handleWalletTopup = (amount: number) => {
     if (!amount || amount <= 0) return;
     setProfile((prev) => ({
@@ -1277,14 +1688,55 @@ export default function AstroTalkApp() {
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('account')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer shrink-0"
-          >
-            <Wallet className="w-4 h-4" />
-            <span>₹{profile.walletBalance}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('account')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer"
+            >
+              <Wallet className="w-4 h-4" />
+              <span>₹{profile.walletBalance}</span>
+            </button>
+
+            {profile.isAuthenticated ? (
+              <div className="hidden sm:flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-xl bg-amber-50 border border-amber-200">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('account')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 px-1.5 py-1 rounded-lg hover:bg-amber-100/70 cursor-pointer"
+                >
+                  <User className="w-3.5 h-3.5 text-amber-700" />
+                  <span className="max-w-[110px] truncate">{profile.name.split(' ')[0]}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Log out"
+                  className="p-1.5 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 text-slate-800 text-xs sm:text-sm font-semibold transition cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Log In</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('signup')}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] text-xs sm:text-sm font-bold transition cursor-pointer"
+                >
+                  <span>Sign Up</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {mobileMenuOpen && (
@@ -1322,6 +1774,43 @@ export default function AstroTalkApp() {
               <User className="w-4 h-4" />
               <span>Wallet & Consultations (₹{profile.walletBalance})</span>
             </button>
+            <div className="pt-2 border-t border-amber-100 flex gap-2">
+              {profile.isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleLogout();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex-1 py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer"
+                >
+                  Log Out ({profile.name})
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAuthModal('login');
+                    }}
+                    className="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold cursor-pointer"
+                  >
+                    Log In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAuthModal('signup');
+                    }}
+                    className="flex-1 py-2 px-3 rounded-xl bg-slate-900 text-[#FACC15] text-xs font-bold cursor-pointer"
+                  >
+                    Create Account
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
       </header>
@@ -1917,8 +2406,29 @@ export default function AstroTalkApp() {
                       onClick={() => handlePurchaseItem(item.name, 'AstroMall', item.price, item.desc)}
                       className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                     >
-                      Buy Now
+                      Wallet Buy
                     </button>
+                  </div>
+                  <div className="mt-3">
+                    <RazorpayPaymentButton
+                      amount={item.price}
+                      label="Razorpay Pay"
+                      onConfirmCredit={(amt) => {
+                        setOrders((prev) => [
+                          {
+                            id: `ord-${Date.now()}`,
+                            itemName: item.name,
+                            category: 'AstroMall',
+                            price: amt,
+                            date: new Date().toISOString().slice(0, 10),
+                            status: 'Paid via Razorpay',
+                            details: item.desc,
+                          },
+                          ...prev,
+                        ]);
+                        notify(`Recorded Razorpay order for ${item.name}`);
+                      }}
+                    />
                   </div>
                 </div>
               ))}
@@ -1959,8 +2469,29 @@ export default function AstroTalkApp() {
                       }
                       className="px-4 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 text-xs font-bold cursor-pointer"
                     >
-                      Book Sankalp
+                      Wallet Book
                     </button>
+                  </div>
+                  <div className="mt-3">
+                    <RazorpayPaymentButton
+                      amount={pooja.price}
+                      label="Razorpay Checkout"
+                      onConfirmCredit={(amt) => {
+                        setOrders((prev) => [
+                          {
+                            id: `ord-${Date.now()}`,
+                            itemName: pooja.name,
+                            category: 'Pooja',
+                            price: amt,
+                            date: new Date().toISOString().slice(0, 10),
+                            status: 'Sankalp Paid via Razorpay',
+                            details: `${pooja.duration} • Seeker: ${profile.name}`,
+                          },
+                          ...prev,
+                        ]);
+                        notify(`Recorded Razorpay pooja booking for ${pooja.name}`);
+                      }}
+                    />
                   </div>
                 </div>
               ))}
@@ -2003,8 +2534,62 @@ export default function AstroTalkApp() {
                     onClick={() => handleWalletTopup(walletTopupInput)}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
                   >
-                    Add Money
+                    Instant Add
                   </button>
+                </div>
+
+                <RazorpayPaymentButton
+                  amount={walletTopupInput}
+                  label="Add Wallet Balance with Razorpay"
+                  onConfirmCredit={(amt) => handleWalletTopup(amt)}
+                />
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Account & Session Status</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">{profile.email}</p>
+                  </div>
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                      profile.isAuthenticated
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                    }`}
+                  >
+                    {profile.isAuthenticated ? 'Signed In' : 'Guest Mode'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {profile.isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-700 text-xs font-bold text-slate-700 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openAuthModal('login')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 text-xs font-bold cursor-pointer"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Log In</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAuthModal('signup')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <span>Sign Up</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
