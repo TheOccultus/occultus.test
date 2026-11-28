@@ -18,8 +18,13 @@ import {
   X,
   CheckCircle2,
   Clock,
+  ShieldCheck,
   User,
   Menu,
+  Calendar,
+  MapPin,
+  Award,
+  Sparkle,
 } from 'lucide-react';
 
 type TabKey =
@@ -312,6 +317,148 @@ const POOJA_SERVICES = [
     desc: 'Ideal before starting a new job, business launch, or major life milestone.',
   },
 ];
+
+const PLANET_SHORT: Record<string, string> = {
+  'Sun (Surya)': 'Su',
+  'Moon (Chandra)': 'Mo',
+  'Mars (Mangal)': 'Ma',
+  'Mercury (Budha)': 'Me',
+  'Jupiter (Guru)': 'Ju',
+  'Venus (Shukra)': 'Ve',
+  'Saturn (Shani)': 'Sa',
+};
+
+const HOUSE_COORDS: Record<number, { x: number; y: number; numX: number; numY: number }> = {
+  1: { x: 180, y: 102, numX: 180, numY: 74 },
+  2: { x: 96, y: 44, numX: 96, numY: 24 },
+  3: { x: 42, y: 98, numX: 22, numY: 98 },
+  4: { x: 102, y: 180, numX: 74, numY: 180 },
+  5: { x: 42, y: 262, numX: 22, numY: 262 },
+  6: { x: 96, y: 318, numX: 96, numY: 338 },
+  7: { x: 180, y: 258, numX: 180, numY: 286 },
+  8: { x: 264, y: 318, numX: 264, numY: 338 },
+  9: { x: 318, y: 262, numX: 338, numY: 262 },
+  10: { x: 258, y: 180, numX: 286, numY: 180 },
+  11: { x: 318, y: 98, numX: 338, numY: 98 },
+  12: { x: 264, y: 44, numX: 264, numY: 24 },
+};
+
+function NorthIndianKundliChart({ kundli }: { kundli: KundliRecord }) {
+  const housePlanets = useMemo(() => {
+    const grouped: Record<number, string[]> = {};
+    for (let h = 1; h <= 12; h++) grouped[h] = [];
+    grouped[1].push('Asc');
+    kundli.planets.forEach((p) => {
+      const code = PLANET_SHORT[p.planet] || p.planet.slice(0, 2);
+      if (grouped[p.house]) grouped[p.house].push(code);
+    });
+    return grouped;
+  }, [kundli]);
+
+  return (
+    <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 flex flex-col items-center">
+      <div className="w-full flex items-center justify-between mb-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-amber-900">
+          North Indian Lagna Chart
+        </span>
+        <span className="text-[11px] font-medium text-slate-500">Houses 1 – 12</span>
+      </div>
+
+      <svg
+        viewBox="0 0 360 360"
+        className="w-full max-w-[340px] h-auto bg-[#FFFDF7] rounded-xl border-2 border-amber-400 shadow-xs"
+        role="img"
+        aria-label={`North Indian Kundli chart for ${kundli.name}`}
+      >
+        {/* Outer Border */}
+        <rect x="6" y="6" width="348" height="348" fill="#FFFDF7" stroke="#D97706" strokeWidth="2.2" />
+        {/* Main Diagonals */}
+        <line x1="6" y1="6" x2="354" y2="354" stroke="#D97706" strokeWidth="1.6" />
+        <line x1="354" y1="6" x2="6" y2="354" stroke="#D97706" strokeWidth="1.6" />
+        {/* Inner Diamond */}
+        <polygon
+          points="180,6 354,180 180,354 6,180"
+          fill="none"
+          stroke="#D97706"
+          strokeWidth="1.8"
+        />
+
+        {/* House Numbers and Planets */}
+        {Array.from({ length: 12 }, (_, idx) => idx + 1).map((houseNum) => {
+          const pos = HOUSE_COORDS[houseNum];
+          const occupants = housePlanets[houseNum] || [];
+          return (
+            <g key={houseNum}>
+              <text
+                x={pos.numX}
+                y={pos.numY}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize="10"
+                fontWeight="700"
+                fill="#B45309"
+              >
+                {houseNum}
+              </text>
+              <text
+                x={pos.x}
+                y={pos.y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize="11.5"
+                fontWeight="700"
+                fill="#0F172A"
+              >
+                {occupants.join(' ')}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function RazorpayPaymentButton({
+  amount,
+  label = 'Pay with Razorpay',
+}: {
+  amount?: number;
+  label?: string;
+}) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.innerHTML = '';
+
+    const form = document.createElement('form');
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/payment-button.js';
+    script.setAttribute('data-payment_button_id', 'pl_U1x7BeQ4FJ8ori');
+    script.async = true;
+
+    form.appendChild(script);
+    el.appendChild(form);
+
+    return () => {
+      if (containerRef.current) {
+        containerRef.current.innerHTML = '';
+      }
+    };
+  }, [amount]);
+
+  return (
+    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 flex flex-col items-start gap-1.5">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-900">
+        {label}
+        {typeof amount === 'number' && amount > 0 ? ` • ₹${amount}` : ''}
+      </div>
+      <div ref={containerRef} className="min-h-[38px] flex items-center" />
+    </div>
+  );
+}
 
 function OccultusLogo({ compact = false }: { compact?: boolean }) {
   return (
@@ -1292,7 +1439,7 @@ export default function AstroTalkApp() {
               {[
                 {
                   title: 'Free Kundli',
-                  desc: 'Lagna, Rashi & planets',
+                  desc: 'Lagna, Rashi & North Indian Chart',
                   tab: 'kundli' as TabKey,
                   icon: <Compass className="w-5 h-5 text-amber-600" />,
                 },
@@ -1328,6 +1475,43 @@ export default function AstroTalkApp() {
                   <div className="text-xs text-slate-500 mt-0.5">{card.desc}</div>
                 </button>
               ))}
+            </section>
+
+            {/* Trust & Platform Pillars */}
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">Private & Confidential</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Your birth charts, consultation notes, and wallet records remain private on your device.
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">Verified Practitioners</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Consult across Vedic Astrology, Tarot, Numerology, KP System, and Vastu Shastra.
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 shrink-0">
+                  <Sparkle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">Instant North Indian Charts</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Generate visual 12-house Lagna Kundlis and Ashtakoota compatibility scores in seconds.
+                  </p>
+                </div>
+              </div>
             </section>
 
             <section className="space-y-4">
@@ -1388,7 +1572,7 @@ export default function AstroTalkApp() {
             >
               <h2 className="text-xl font-bold text-slate-900">Free Kundli Generator</h2>
               <p className="text-xs text-slate-500">
-                Enter birth details to generate a chart summary and planetary table.
+                Enter birth details to generate a North Indian Lagna chart and planetary table.
               </p>
 
               <div>
@@ -1422,7 +1606,10 @@ export default function AstroTalkApp() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Birth Date</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Birth Date</span>
+                  </label>
                   <input
                     type="date"
                     required
@@ -1435,7 +1622,10 @@ export default function AstroTalkApp() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Birth Time</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Birth Time</span>
+                  </label>
                   <input
                     type="time"
                     required
@@ -1446,7 +1636,10 @@ export default function AstroTalkApp() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Birth Place</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Birth Place</span>
+                  </label>
                   <input
                     type="text"
                     required
@@ -1500,6 +1693,9 @@ export default function AstroTalkApp() {
                     Manglik: {currentKundli.manglik}
                   </span>
                 </div>
+
+                {/* North Indian SVG Kundli Diamond Chart */}
+                <NorthIndianKundliChart kundli={currentKundli} />
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
@@ -1762,6 +1958,9 @@ export default function AstroTalkApp() {
                       Buy Now
                     </button>
                   </div>
+                  <div className="mt-3">
+                    <RazorpayPaymentButton amount={item.price} label="Razorpay Pay" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -1803,6 +2002,9 @@ export default function AstroTalkApp() {
                     >
                       Book Sankalp
                     </button>
+                  </div>
+                  <div className="mt-3">
+                    <RazorpayPaymentButton amount={pooja.price} label="Razorpay Checkout" />
                   </div>
                 </div>
               ))}
@@ -1848,6 +2050,9 @@ export default function AstroTalkApp() {
                     Add Money
                   </button>
                 </div>
+              </div>
+
+                <RazorpayPaymentButton amount={walletTopupInput} label="Razorpay Checkout" />
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
