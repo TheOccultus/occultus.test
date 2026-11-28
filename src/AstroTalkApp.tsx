@@ -419,47 +419,6 @@ function NorthIndianKundliChart({ kundli }: { kundli: KundliRecord }) {
   );
 }
 
-function RazorpayPaymentButton({
-  amount,
-  label = 'Pay with Razorpay',
-}: {
-  amount?: number;
-  label?: string;
-}) {
-  const containerRef = React.useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    el.innerHTML = '';
-
-    const form = document.createElement('form');
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/payment-button.js';
-    script.setAttribute('data-payment_button_id', 'pl_U1x7BeQ4FJ8ori');
-    script.async = true;
-
-    form.appendChild(script);
-    el.appendChild(form);
-
-    return () => {
-      if (containerRef.current) {
-        containerRef.current.innerHTML = '';
-      }
-    };
-  }, [amount]);
-
-  return (
-    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 flex flex-col items-start gap-1.5">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-900">
-        {label}
-        {typeof amount === 'number' && amount > 0 ? ` • ₹${amount}` : ''}
-      </div>
-      <div ref={containerRef} className="min-h-[38px] flex items-center" />
-    </div>
-  );
-}
-
 function OccultusLogo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 select-none">
@@ -1373,9 +1332,12 @@ export default function AstroTalkApp() {
             <section className="rounded-3xl bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-emerald-50/50 border border-amber-200/80 p-6 sm:p-10">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-8 space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-amber-200 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                    <span>Occultus • Trusted Esoteric & Chart Guidance</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <OccultusLogo />
+                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-amber-200 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                      <span>Trusted Esoteric & Chart Guidance</span>
+                    </div>
                   </div>
 
                   <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -1958,9 +1920,6 @@ export default function AstroTalkApp() {
                       Buy Now
                     </button>
                   </div>
-                  <div className="mt-3">
-                    <RazorpayPaymentButton amount={item.price} label="Razorpay Pay" />
-                  </div>
                 </div>
               ))}
             </div>
@@ -2002,9 +1961,6 @@ export default function AstroTalkApp() {
                     >
                       Book Sankalp
                     </button>
-                  </div>
-                  <div className="mt-3">
-                    <RazorpayPaymentButton amount={pooja.price} label="Razorpay Checkout" />
                   </div>
                 </div>
               ))}
@@ -2050,9 +2006,6 @@ export default function AstroTalkApp() {
                     Add Money
                   </button>
                 </div>
-              </div>
-
-                <RazorpayPaymentButton amount={walletTopupInput} label="Razorpay Checkout" />
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
