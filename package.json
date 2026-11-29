@@ -23,4 +23,7 @@
     "typescript": "^5.6.3",
     "vite": "^6.0.0"
   }
+  "type": "module"
+  "start": "node server.js"
+  express / cors
 }
