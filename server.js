@@ -288,5 +288,3 @@ if (fs.existsSync(distDir)) {
 app.listen(PORT, () => {
   console.log(`Occultus backend listening on port ${PORT}`);
 });
-```[cite: 7]
-
