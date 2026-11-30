@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import express from "express";
 import cors from "cors";
 
@@ -274,6 +276,26 @@ app.post("/api/payments/razorpay/webhook", (req, res) => {
   return res.status(200).json({ received: true });
 });
 
+// Serve built Vite frontend from dist/ when present, keeping /api routes untouched
+const distDir = path.join(process.cwd(), "dist");
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.sendFile(path.join(distDir, "index.html"));
+  });
+}
+
 app.listen(PORT, () => {
   console.log(`Occultus backend listening on port ${PORT}`);
 });
+```[cite: 7]
+
+### Quick Deploy Reminder
+
+Make sure Render's **Build Command** runs `npm install && npm run build` so `dist/` exists when `npm start` (`node server.js`) launches[cite: 6, 7].
+
+<ElicitationsGroup message="What would you like to do next?">
+  <Elicitation label="Build command check" query="What should my Render Build Command and Start Command be when dist/ is served by server.js?"/>
+  <Elicitation label="Still seeing Cannot GET /" query="I pasted this server.js and still see Cannot GET / on occultus.in. What else should I check?"/>
+  <Elicitation label="Test /api/health" query="How do I verify that my /api/health and /api/payments/razorpay/webhook routes work on Render?"/>
+</ElicitationsGroup>
