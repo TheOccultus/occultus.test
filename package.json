@@ -1,6 +1,7 @@
 {
   "type": "module", 
-  "start": "node server.js",
+  "start": "node server.js"
+},
   "name": "astrotalk-clone",
   "private": true,
   "version": "1.0.0",
