@@ -290,12 +290,3 @@ app.listen(PORT, () => {
 });
 ```[cite: 7]
 
-### Quick Deploy Reminder
-
-Make sure Render's **Build Command** runs `npm install && npm run build` so `dist/` exists when `npm start` (`node server.js`) launches[cite: 6, 7].
-
-<ElicitationsGroup message="What would you like to do next?">
-  <Elicitation label="Build command check" query="What should my Render Build Command and Start Command be when dist/ is served by server.js?"/>
-  <Elicitation label="Still seeing Cannot GET /" query="I pasted this server.js and still see Cannot GET / on occultus.in. What else should I check?"/>
-  <Elicitation label="Test /api/health" query="How do I verify that my /api/health and /api/payments/razorpay/webhook routes work on Render?"/>
-</ElicitationsGroup>
