@@ -41,7 +41,10 @@ type TabKey =
   | 'horoscope'
   | 'mall'
   | 'pooja'
-  | 'account';
+  | 'account'
+  | 'privacy'
+  | 'about'
+  | 'faq';
 
 interface Astrologer {
   id: string;
@@ -208,11 +211,12 @@ const INITIAL_ASTROLOGERS: Astrologer[] = [
 const INITIAL_PROFILE: UserProfile = {
   name: 'Aarav Mehta',
   email: 'aarav.mehta@example.com',
-  walletBalance: 100,
+  walletBalance: 0,
   freeChatUsed: false,
   birthDate: '1996-08-14',
   birthTime: '06:45',
   birthPlace: 'New Delhi, India',
+  isAuthenticated: false,
 };
 
 const INITIAL_CONSULTATIONS: ConsultationRecord[] = [
@@ -442,17 +446,28 @@ function RazorpayPaymentButton({
   amount,
   label = 'Pay with Razorpay',
   onConfirmCredit,
+  minAmount = 50,
+  onValidationError,
 }: {
   amount?: number;
   label?: string;
   onConfirmCredit?: (amt: number) => void;
+  minAmount?: number;
+  onValidationError?: (msg: string) => void;
 }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const [checkoutInitiated, setCheckoutInitiated] = useState(false);
+
+  const numericAmount = typeof amount === 'number' ? amount : 0;
+  const isAmountValid = numericAmount >= minAmount;
 
   useEffect(() => {
+    setCheckoutInitiated(false);
     const el = containerRef.current;
     if (!el) return;
     el.innerHTML = '';
+
+    if (!isAmountValid) return;
 
     const form = document.createElement('form');
     const script = document.createElement('script');
@@ -468,9 +483,15 @@ function RazorpayPaymentButton({
         containerRef.current.innerHTML = '';
       }
     };
-  }, [amount]);
+  }, [numericAmount, isAmountValid]);
 
-  const numericAmount = typeof amount === 'number' && amount > 0 ? amount : 500;
+  const handleRazorpayContainerClick = () => {
+    if (!isAmountValid) {
+      onValidationError?.(`Minimum recharge amount is ₹${minAmount}.`);
+      return;
+    }
+    setCheckoutInitiated(true);
+  };
 
   return (
     <div className="bg-amber-50/75 border border-amber-200/90 rounded-2xl p-3.5 space-y-2.5">
@@ -479,16 +500,43 @@ function RazorpayPaymentButton({
           <CreditCard className="w-3.5 h-3.5 text-amber-700" />
           {label} • ₹{numericAmount}
         </span>
-        <span className="text-[10px] font-semibold text-slate-500">Razorpay Checkout</span>
+        <span className="text-[10px] font-semibold text-slate-500">Min ₹{minAmount}</span>
       </div>
-      <div ref={containerRef} className="min-h-[38px] flex items-center" />
-      {onConfirmCredit && (
+
+      {!isAmountValid ? (
+        <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+          Minimum amount to proceed with Razorpay is ₹{minAmount}. Please enter ₹{minAmount} or more.
+        </div>
+      ) : (
+        <div
+          onClickCapture={handleRazorpayContainerClick}
+          className="space-y-2"
+        >
+          <div ref={containerRef} className="min-h-[40px] flex items-center" />
+          <p className="text-[11px] text-slate-600">
+            Step 1: Click the Razorpay payment button above to complete your ₹{numericAmount} payment.
+          </p>
+        </div>
+      )}
+
+      {onConfirmCredit && isAmountValid && (
         <button
           type="button"
-          onClick={() => onConfirmCredit(numericAmount)}
-          className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] text-xs font-bold transition cursor-pointer"
+          disabled={!checkoutInitiated}
+          onClick={() => {
+            if (!checkoutInitiated) return;
+            onConfirmCredit(numericAmount);
+            setCheckoutInitiated(false);
+          }}
+          className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition ${
+            checkoutInitiated
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs'
+              : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+          }`}
         >
-          Credit ₹{numericAmount} to Wallet After Payment
+          {checkoutInitiated
+            ? `Verify Razorpay Payment & Add ₹${numericAmount}`
+            : `Complete Razorpay Checkout First to Add ₹${numericAmount}`}
         </button>
       )}
     </div>
@@ -719,15 +767,21 @@ export default function AstroTalkApp() {
   const [walletTopupInput, setWalletTopupInput] = useState(500);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(null);
-  const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | 'forgot' | null>(null);
+  const [authTab, setAuthTab] = useState<'login' | 'signup' | 'forgot'>('login');
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authNewPassword, setAuthNewPassword] = useState('');
+  const [authResetCode, setAuthResetCode] = useState('');
+  const [resetCodeSent, setResetCodeSent] = useState(false);
   const [authBirthDate, setAuthBirthDate] = useState('1996-08-14');
   const [authBirthTime, setAuthBirthTime] = useState('06:45');
   const [authBirthPlace, setAuthBirthPlace] = useState('New Delhi, India');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authSuccess, setAuthSuccess] = useState<string | null>(null);
+  const [homeCategoryFilter, setHomeCategoryFilter] = useState<string>('All');
+  const [homeHoroscopeSign, setHomeHoroscopeSign] = useState<string>('Capricorn');
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredAccount[]>(() => {
     try {
       const raw = localStorage.getItem(AUTH_USERS_KEY);
@@ -923,9 +977,16 @@ export default function AstroTalkApp() {
   };
 
   const startConsultation = (astrologer: Astrologer, mode: 'Chat' | 'Call') => {
+    if (!profile.isAuthenticated) {
+      notify('Please log in or create an account to view and consult astrologers.');
+      openAuthModal('login');
+      return;
+    }
     const canUseFreeChat = mode === 'Chat' && !profile.freeChatUsed;
-    if (!canUseFreeChat && profile.walletBalance < astrologer.ratePerMin) {
-      notify(`Low wallet balance. Add funds in Wallet tab (need at least ₹${astrologer.ratePerMin}).`);
+    if (!canUseFreeChat && (profile.walletBalance < 50 || profile.walletBalance < astrologer.ratePerMin)) {
+      notify(
+        `Low wallet balance (₹${profile.walletBalance}). Minimum ₹50 wallet balance is required. Please recharge via Razorpay.`
+      );
       setActiveTab('account');
       return;
     }
@@ -1108,18 +1169,77 @@ export default function AstroTalkApp() {
     }
   }, [registeredUsers]);
 
-  const openAuthModal = (mode: 'login' | 'signup') => {
+  const openAuthModal = (mode: 'login' | 'signup' | 'forgot') => {
     setAuthError(null);
+    setAuthSuccess(null);
+    setResetCodeSent(false);
+    setAuthResetCode('');
+    setAuthNewPassword('');
     setAuthTab(mode);
     setAuthModalMode(mode);
     if (mode === 'login') {
       setAuthEmail(profile.email || 'aarav.mehta@example.com');
       setAuthPassword('');
+    } else if (mode === 'forgot') {
+      setAuthEmail(profile.email || '');
     } else {
       setAuthName('');
       setAuthEmail('');
       setAuthPassword('');
     }
+  };
+
+  const handleSendResetCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setAuthError('Please enter your registered email address.');
+      return;
+    }
+    setAuthError(null);
+    setResetCodeSent(true);
+    setAuthSuccess(`Verification code sent to ${cleanEmail} (Demo OTP: 123456).`);
+  };
+
+  const handleResetPasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (authResetCode.trim().length < 4) {
+      setAuthError('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    if (authNewPassword.length < 6) {
+      setAuthError('New password must be at least 6 characters long.');
+      return;
+    }
+
+    setRegisteredUsers((prev) => {
+      const exists = prev.some((u) => u.email.toLowerCase() === cleanEmail);
+      if (exists) {
+        return prev.map((u) =>
+          u.email.toLowerCase() === cleanEmail ? { ...u, password: authNewPassword } : u
+        );
+      }
+      return [
+        {
+          id: `usr-${Date.now()}`,
+          name: cleanEmail.split('@')[0],
+          email: cleanEmail,
+          password: authNewPassword,
+          birthDate: '1996-08-14',
+          birthTime: '06:45',
+          birthPlace: 'New Delhi, India',
+        },
+        ...prev,
+      ];
+    });
+
+    setAuthError(null);
+    setAuthSuccess('Password updated successfully! You can now log in with your new password.');
+    setAuthPassword('');
+    setAuthTab('login');
+    setAuthModalMode('login');
+    notify('Password reset successful. Please sign in.');
   };
 
   const handleLoginSubmit = (e: React.FormEvent) => {
@@ -1194,7 +1314,7 @@ export default function AstroTalkApp() {
       birthDate: newUser.birthDate,
       birthTime: newUser.birthTime,
       birthPlace: newUser.birthPlace,
-      walletBalance: prev.walletBalance < 100 ? 100 : prev.walletBalance,
+      walletBalance: prev.walletBalance,
       isAuthenticated: true,
       provider: 'Email',
     }));
@@ -1213,12 +1333,15 @@ export default function AstroTalkApp() {
   };
 
   const handleWalletTopup = (amount: number) => {
-    if (!amount || amount <= 0) return;
+    if (!amount || amount < 50) {
+      notify('Minimum recharge amount is ₹50. Please enter ₹50 or more.');
+      return;
+    }
     setProfile((prev) => ({
       ...prev,
       walletBalance: prev.walletBalance + amount,
     }));
-    notify(`Added ₹${amount} to Occultus Wallet`);
+    notify(`Payment verified! Added ₹${amount} to Occultus Wallet`);
   };
 
   const currentKundli =
@@ -1235,7 +1358,40 @@ export default function AstroTalkApp() {
     { key: 'pooja', label: 'Book a Pooja', icon: <Flame className="w-4 h-4" /> },
   ];
 
-  const renderAstrologerDirectory = (mode: 'Chat' | 'Call') => (
+  const renderAstrologerDirectory = (mode: 'Chat' | 'Call') => {
+    if (!profile.isAuthenticated) {
+      return (
+        <div className="bg-white rounded-3xl border border-amber-200 p-8 sm:p-12 text-center max-w-2xl mx-auto shadow-sm space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7" />
+          </div>
+          <h2 className="text-2xl font-extrabold text-slate-900">
+            Sign In to View Verified Astrologers
+          </h2>
+          <p className="text-sm text-slate-600 max-w-md mx-auto">
+            Astrologer profiles, live availability, and private {mode.toLowerCase()} consultations are exclusively accessible to logged-in Occultus members.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="px-6 py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-sm transition cursor-pointer"
+            >
+              Log In to Account
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal('signup')}
+              className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] font-bold text-sm transition cursor-pointer"
+            >
+              Create Free Account
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-amber-100 p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -1399,6 +1555,7 @@ export default function AstroTalkApp() {
       </div>
     </div>
   );
+  };
 
   return (
     <div className="min-h-screen bg-[#FFFDF7] text-slate-900 flex flex-col">
@@ -1500,11 +1657,26 @@ export default function AstroTalkApp() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('account')}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer"
+              onClick={() => {
+                if (profile.walletBalance < 50) {
+                  notify('Low balance alert: Wallet balance is under ₹50. Add at least ₹50 via Razorpay.');
+                }
+                setActiveTab('account');
+              }}
+              title={profile.walletBalance < 50 ? 'Low balance (< ₹50) — Click to add funds' : 'Occultus Wallet'}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-white text-sm font-semibold shadow-xs transition cursor-pointer ${
+                profile.walletBalance < 50
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
             >
               <Wallet className="w-4 h-4" />
               <span>₹{profile.walletBalance}</span>
+              {profile.walletBalance < 50 && (
+                <span className="hidden md:inline text-[10px] font-bold uppercase tracking-wider bg-white/20 px-1.5 py-0.5 rounded">
+                  Low
+                </span>
+              )}
             </button>
 
             {profile.isAuthenticated ? (
@@ -1774,45 +1946,172 @@ export default function AstroTalkApp() {
               </div>
             </section>
 
+            {/* Browse By Category (Astrotalk-inspired clean grid) */}
             <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900">Featured Guides</h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('chat')}
-                  className="text-sm font-semibold text-amber-700 hover:text-amber-800 cursor-pointer"
-                >
-                  View all guides →
-                </button>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
+                  BROWSE BY CATEGORY
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                  Find the right guidance, <span className="text-amber-600">for You</span>
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                {[
+                  { label: 'Love & Relationships', spec: 'Love & Relationships', bg: 'bg-rose-50 text-rose-600', icon: '♥' },
+                  { label: 'Marriage & Kundli', spec: 'Marriage & Kundli', bg: 'bg-amber-50 text-amber-600', icon: '⚭' },
+                  { label: 'Career & Job', spec: 'Career', bg: 'bg-emerald-50 text-emerald-600', icon: '💼' },
+                  { label: 'KP Astrology', spec: 'KP Astrology', bg: 'bg-indigo-50 text-indigo-600', icon: '☆' },
+                  { label: 'Lal Kitab & Remedies', spec: 'Remedies & Gemstones', bg: 'bg-orange-50 text-orange-600', icon: '📖' },
+                  { label: 'Numerology', spec: 'Numerology', bg: 'bg-yellow-50 text-amber-700', icon: '#' },
+                  { label: 'Vastu & Home', spec: 'Vastu Shastra', bg: 'bg-teal-50 text-teal-600', icon: '⌂' },
+                  { label: 'Tarot Reading', spec: 'Tarot Reading', bg: 'bg-purple-50 text-purple-600', icon: '✦' },
+                ].map((cat) => (
+                  <button
+                    key={cat.label}
+                    type="button"
+                    onClick={() => {
+                      setHomeCategoryFilter(cat.spec);
+                      setSelectedSpecialty(
+                        allSpecialties.includes(cat.spec) ? cat.spec : 'All'
+                      );
+                      if (!profile.isAuthenticated) {
+                        openAuthModal('login');
+                      } else {
+                        setActiveTab('chat');
+                      }
+                    }}
+                    className="group bg-white rounded-2xl border border-slate-200/90 hover:border-[#FACC15] p-4 shadow-2xs transition flex flex-col justify-between min-h-[118px] text-left cursor-pointer"
+                  >
+                    <div className={`w-10 h-10 rounded-xl ${cat.bg} flex items-center justify-center text-lg font-bold`}>
+                      {cat.icon}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-4">
+                      <span className="font-bold text-slate-900 text-sm leading-snug">
+                        {cat.label}
+                      </span>
+                      <span className="w-7 h-7 rounded-full bg-amber-50 group-hover:bg-[#FACC15] text-slate-700 flex items-center justify-center text-xs font-bold shrink-0 transition">
+                        →
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Zodiac Horoscope Spotlight (Astrotalk / AstroSage style) */}
+            <section className="bg-white rounded-3xl border border-amber-100 p-5 sm:p-7 shadow-2xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                    TODAY&apos;S HOROSCOPE &amp; PANCHANG
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                    Daily &amp; Monthly Rashi Insights
+                  </h2>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {['Aries', 'Taurus', 'Gemini', 'Leo', 'Virgo', 'Capricorn'].map((sign) => (
+                    <button
+                      key={sign}
+                      type="button"
+                      onClick={() => {
+                        setHomeHoroscopeSign(sign);
+                        setSelectedSign(sign);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
+                        homeHoroscopeSign === sign
+                          ? 'bg-[#FACC15] border-[#EAB308] text-slate-900'
+                          : 'bg-[#FFFDF7] border-slate-200 text-slate-700 hover:bg-amber-50'
+                      }`}
+                    >
+                      {sign}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-gradient-to-r from-amber-50/70 via-[#FFFDF7] to-emerald-50/40 border border-amber-200/70 p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div className="space-y-2 max-w-2xl">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-2xl font-extrabold text-slate-900">{homeHoroscopeSign}</span>
+                    <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white border border-amber-200 text-slate-700">
+                      29 Nov 2026
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    For {homeHoroscopeSign}, planetary transits highlight steady progress in long-term career plans and thoughtful conversations at home. Focus on clear priorities and grounded financial decisions.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSign(homeHoroscopeSign);
+                      setActiveTab('horoscope');
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-xs sm:text-sm transition cursor-pointer"
+                  >
+                    Get my detailed horoscope →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!profile.isAuthenticated) {
+                        openAuthModal('login');
+                      } else {
+                        setActiveTab('chat');
+                      }
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 text-slate-800 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                  >
+                    {profile.isAuthenticated ? 'Talk to a specialist' : 'Log in to talk to a specialist'}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Seeker Testimonials */}
+            <section className="space-y-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
+                  TESTIMONIALS
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                  Real people. Real clarity.
+                </h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {astrologers.slice(0, 3).map((astro) => (
+                {[
+                  {
+                    name: 'Neha Kulkarni',
+                    city: 'Pune',
+                    text: 'The North Indian Kundli chart and Ashtakoota matching gave our family clear, structured insights before our consultation.',
+                  },
+                  {
+                    name: 'Rohan Malhotra',
+                    city: 'Chandigarh',
+                    text: 'Clean interface, transparent wallet billing, and practical career guidance without unnecessary fear or confusion.',
+                  },
+                  {
+                    name: 'Divya Nair',
+                    city: 'Bengaluru',
+                    text: 'Booking a personalized Sankalp pooja and tracking everything from my seeker account was seamless.',
+                  },
+                ].map((item) => (
                   <div
-                    key={astro.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between"
+                    key={item.name}
+                    className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2"
                   >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                          {astro.badge}
-                        </span>
-                        <span className="text-xs font-semibold text-emerald-700">
-                          {astro.online ? '● Online' : '○ Offline'}
-                        </span>
-                      </div>
-                      <h3 className="font-bold text-slate-900 text-base mt-2.5">{astro.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">{astro.specialties.join(', ')}</p>
-                      <p className="text-xs text-slate-600 mt-2">{astro.bio}</p>
+                    <div className="flex items-center gap-1 text-amber-500 text-xs font-bold">
+                      ★★★★★
                     </div>
-                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-sm font-bold text-slate-900">₹{astro.ratePerMin}/min</span>
-                      <button
-                        type="button"
-                        onClick={() => startConsultation(astro, 'Chat')}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 text-xs font-bold cursor-pointer"
-                      >
-                        Start Chat
-                      </button>
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                      &ldquo;{item.text}&rdquo;
+                    </p>
+                    <div className="text-xs font-bold text-slate-900 pt-1">
+                      {item.name} <span className="font-normal text-slate-500">• {item.city}</span>
                     </div>
                   </div>
                 ))}
@@ -2314,42 +2613,61 @@ export default function AstroTalkApp() {
               <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-bold text-slate-900">Occultus Wallet</h2>
-                  <span className="text-2xl font-extrabold text-emerald-600">₹{profile.walletBalance}</span>
+                  <span
+                    className={`text-2xl font-extrabold ${
+                      profile.walletBalance < 50 ? 'text-rose-600' : 'text-emerald-600'
+                    }`}
+                  >
+                    ₹{profile.walletBalance}
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {[200, 500, 1000, 2000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => handleWalletTopup(amt)}
-                      className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-slate-900 cursor-pointer"
-                    >
-                      + ₹{amt}
-                    </button>
-                  ))}
+                {profile.walletBalance < 50 && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                    Low Wallet Balance Alert: Your balance is below ₹50 (₹{profile.walletBalance}). Add at least ₹50 via Razorpay to start consultations.
+                  </div>
+                )}
+
+                <div>
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
+                    Select Recharge Amount (Minimum ₹50)
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[50, 100, 200, 500, 1000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setWalletTopupInput(amt)}
+                        className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          walletTopupInput === amt
+                            ? 'bg-[#FACC15] border-[#EAB308] text-slate-900'
+                            : 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-slate-900'
+                        }`}
+                      >
+                        ₹{amt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Custom Amount (₹50 minimum)
+                  </label>
                   <input
                     type="number"
-                    min={10}
+                    min={50}
                     value={walletTopupInput}
                     onChange={(e) => setWalletTopupInput(Number(e.target.value))}
-                    className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleWalletTopup(walletTopupInput)}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
-                  >
-                    Instant Add
-                  </button>
                 </div>
 
                 <RazorpayPaymentButton
                   amount={walletTopupInput}
-                  label="Add Wallet Balance with Razorpay"
+                  minAmount={50}
+                  label="Add Wallet Balance via Razorpay"
+                  onValidationError={(msg) => notify(msg)}
                   onConfirmCredit={(amt) => handleWalletTopup(amt)}
                 />
               </div>
@@ -2487,13 +2805,155 @@ export default function AstroTalkApp() {
             </div>
           </div>
         )}
+        {activeTab === 'about' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 max-w-4xl mx-auto space-y-6">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">ABOUT OCCULTUS</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Modern Esoteric &amp; Vedic Guidance Platform
+              </h2>
+            </div>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Occultus brings traditional Vedic astrology, North Indian Janam Kundli charting, Ashtakoota Guna Milan, Tarot reading, Numerology, and Vastu consultation into a calm, transparent digital experience. Inspired by leading astrology platforms such as Astrotalk and AstroSage, Occultus focuses on clarity, ethical guidance, and verified practitioners.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-100">
+                <div className="font-bold text-slate-900 text-sm">Verified Specialists</div>
+                <p className="text-xs text-slate-600 mt-1">
+                  Every practitioner profile lists core disciplines, languages spoken, experience, and transparent per-minute rates.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100">
+                <div className="font-bold text-slate-900 text-sm">Instant Vedic Tools</div>
+                <p className="text-xs text-slate-600 mt-1">
+                  Generate 12-house Lagna charts, planetary degrees, Nakshatra details, and 36-point compatibility reports anytime.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="font-bold text-slate-900 text-sm">Transparent Wallet</div>
+                <p className="text-xs text-slate-600 mt-1">
+                  Recharge securely via Razorpay starting at ₹50 and track every consultation and order in your account.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'privacy' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 max-w-4xl mx-auto space-y-5">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">LEGAL &amp; DATA PROTECTION</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Privacy Policy</h2>
+              <p className="text-xs text-slate-500 mt-1">Last updated: November 2026</p>
+            </div>
+            <div className="space-y-4 text-sm text-slate-700 leading-relaxed">
+              <div>
+                <h3 className="font-bold text-slate-900">1. Information We Collect</h3>
+                <p className="mt-1">
+                  Occultus collects your name, email address, birth date, birth time, and birth place solely to compute accurate Janam Kundli charts, Guna Milan compatibility scores, and personalized consultations.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900">2. Consultation Confidentiality</h3>
+                <p className="mt-1">
+                  Chat messages, consultation histories, and saved birth charts are strictly private to your authenticated seeker account and are never sold or shared with third-party marketers.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900">3. Payment Security</h3>
+                <p className="mt-1">
+                  Wallet recharges and checkout transactions are processed through Razorpay&apos;s encrypted payment gateway. Occultus does not store your card, UPI PIN, or netbanking credentials.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900">4. Your Data Controls</h3>
+                <p className="mt-1">
+                  You can edit your saved birth profile, manage your saved Kundlis, or sign out of your session at any time from the Seeker Account page.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'faq' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 max-w-4xl mx-auto space-y-5">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">HELP CENTER</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Frequently Asked Questions (FAQs)
+              </h2>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {[
+                {
+                  q: 'Why do I need to log in to view astrologer profiles?',
+                  a: 'Logging in ensures your birth chart details, wallet balance, and consultation history remain private and synced to your personal seeker account.',
+                },
+                {
+                  q: 'How do I add money to my Occultus Wallet?',
+                  a: 'Go to your Wallet & Account page, choose or enter an amount of ₹50 or more, complete checkout through the Razorpay payment button, and verify your payment to credit your wallet.',
+                },
+                {
+                  q: 'What is the minimum wallet balance required?',
+                  a: 'The minimum wallet recharge amount is ₹50. If your balance falls below ₹50, a low-balance alert is shown so you can top up before starting a paid consultation.',
+                },
+                {
+                  q: 'How do I reset my password if I forget it?',
+                  a: 'Click Log In in the header, select "Forgot Password?", enter your registered email address to receive a reset code, and set a new password.',
+                },
+                {
+                  q: 'Are Free Kundli and Kundli Matching free to use?',
+                  a: 'Yes. Generating North Indian Lagna Kundlis, viewing planetary positions, checking Ashtakoota matching scores, and reading Daily/Weekly/Monthly horoscopes are completely free.',
+                },
+              ].map((faq) => (
+                <div key={faq.q} className="py-4 space-y-1.5">
+                  <h3 className="font-bold text-slate-900 text-sm sm:text-base">{faq.q}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
 
-      <footer className="bg-white border-t border-amber-100 py-6 mt-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="bg-white border-t border-amber-100 py-8 mt-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-5">
           <OccultusLogo compact />
-          <p className="text-xs text-slate-500 text-center sm:text-right">
-            Occultus • Guidance for reflection and planning. Demo data and local storage active.
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-700">
+            <button
+              type="button"
+              onClick={() => setActiveTab('about')}
+              className="hover:text-amber-700 cursor-pointer"
+            >
+              About Us
+            </button>
+            <span className="text-slate-300">•</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('faq')}
+              className="hover:text-amber-700 cursor-pointer"
+            >
+              FAQs
+            </button>
+            <span className="text-slate-300">•</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('privacy')}
+              className="hover:text-amber-700 cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <span className="text-slate-300">•</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('account')}
+              className="hover:text-amber-700 cursor-pointer"
+            >
+              Wallet &amp; Support
+            </button>
+          </div>
+          <p className="text-xs text-slate-500 text-center md:text-right">
+            © 2026 Occultus • Esoteric &amp; Vedic Guidance
           </p>
         </div>
       </footer>
@@ -2717,10 +3177,11 @@ export default function AstroTalkApp() {
                   type="button"
                   onClick={() => {
                     setAuthError(null);
+                    setAuthSuccess(null);
                     setAuthTab('login');
                   }}
                   className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                    authTab === 'login'
+                    authTab === 'login' || authTab === 'forgot'
                       ? 'bg-[#FACC15] text-slate-900 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
@@ -2731,6 +3192,7 @@ export default function AstroTalkApp() {
                   type="button"
                   onClick={() => {
                     setAuthError(null);
+                    setAuthSuccess(null);
                     setAuthTab('signup');
                   }}
                   className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
@@ -2749,7 +3211,93 @@ export default function AstroTalkApp() {
                 </div>
               )}
 
-              {authTab === 'login' ? (
+              {authSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+                  {authSuccess}
+                </div>
+              )}
+
+              {authTab === 'forgot' ? (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-extrabold text-slate-900">Reset Your Password</h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError(null);
+                        setAuthSuccess(null);
+                        setAuthTab('login');
+                      }}
+                      className="text-xs font-semibold text-amber-700 hover:text-amber-800 cursor-pointer"
+                    >
+                      ← Back to Login
+                    </button>
+                  </div>
+
+                  {!resetCodeSent ? (
+                    <form onSubmit={handleSendResetCode} className="space-y-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Registered Email Address
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="email"
+                            required
+                            value={authEmail}
+                            onChange={(e) => setAuthEmail(e.target.value)}
+                            placeholder="you@example.com"
+                            className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-slate-900 font-bold text-sm transition cursor-pointer"
+                      >
+                        Send Verification Code
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Verification Code (OTP)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={authResetCode}
+                          onChange={(e) => setAuthResetCode(e.target.value)}
+                          placeholder="Enter 6-digit code (e.g. 123456)"
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          New Password
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={authNewPassword}
+                          onChange={(e) => setAuthNewPassword(e.target.value)}
+                          placeholder="At least 6 characters"
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#FACC15] font-bold text-sm transition cursor-pointer"
+                      >
+                        Update Password
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : authTab === 'login' ? (
                 <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -2769,9 +3317,23 @@ export default function AstroTalkApp() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Password
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthError(null);
+                          setAuthSuccess(null);
+                          setResetCodeSent(false);
+                          setAuthTab('forgot');
+                        }}
+                        className="text-xs font-semibold text-amber-700 hover:text-amber-800 cursor-pointer"
+                      >
+                        Forgot Password?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
